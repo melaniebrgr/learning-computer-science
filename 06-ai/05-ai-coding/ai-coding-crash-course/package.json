@@ -71,6 +71,13 @@
     "msw@2.15.0": true,
     "esbuild@0.28.2": true
   },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild",
+      "msw"
+    ]
+  },
   "overrides": {
     "dompurify": "3.4.13"
   }
