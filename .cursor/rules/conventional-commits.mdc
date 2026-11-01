@@ -1,0 +1,45 @@
+---
+description: Use Conventional Commits (with gitmoji) for all git commits
+alwaysApply: true
+---
+
+# Conventional Commits
+
+When creating git commits, always use [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<scope>): :<gitmoji>: <description>
+```
+
+## Types
+
+- `feat` — new capability or content
+- `fix` — bug fix
+- `docs` — documentation / notes
+- `chore` — deps, tooling, cleanup, removals
+- `refactor` — restructuring without behavior change
+- `test` — tests only
+- `style` — formatting / presentation only
+
+## Scopes
+
+Scope is required and must be one of the values in `.vscode/settings.json` → `conventionalCommits.scopes`:
+
+`ew`, `comp`, `prog`, `rust`, `wasm`, `lang`, `sys`, `ai`, `godot`, `vis`, `sci`
+
+Choose the scope the changes are mostly within (by path/topic). Do not invent other scopes.
+
+## Style
+
+- Prefer a short third-person singular description after the gitmoji (e.g. `adds`, `clarifies`, `upgrades`, `corrects`)
+- Include a relevant gitmoji (e.g. `:sparkles:`, `:bug:`, `:memo:`, `:fire:`, `:arrow_up:`)
+- Keep the subject to one line; use the body only when needed for why
+
+## Examples
+
+```
+feat(ai): :sparkles: adds ai-coding-crash-course
+docs(prog): :memo: clarifies testing notes
+chore(sci): :arrow_up: upgrades deps
+fix(sci): :bug: corrects bond entity mapping
+```
