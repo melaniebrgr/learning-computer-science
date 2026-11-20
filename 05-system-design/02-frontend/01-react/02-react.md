@@ -288,6 +288,21 @@ function use<Value>(promise: Promise<Value>): Value {
 }
 ```
 
+### React error boundary
+
+What is an Error Boundary? Error boundaries work like a JavaScript catch {} block, but for components. They are React components that implement the **componentDidCatch** lifecycle method. By defining this method, you can catch errors that occur within the component's tree and display a fallback UI instead of the error propagating to the entire application.
+
+By default, **error boundaries catch errors in the rendering phase**. They do not catch errors in event handlers, async code (e.g., setTimeout), or during server-side rendering. Error boundaries do not catch errors for:
+
+1. Event handlers
+2. Server side rendering
+3. Errors thrown in the error boundary itself
+4. Asynchronous code (e.g. setTimeout or requestAnimationFrame callbacks); an exception is the usage of the startTransition function returned by the useTransition Hook. Errors thrown inside the transition function are caught by error boundaries (learn more)
+
+When an error is caught by an error boundary, React will call the componentDidCatch method, allowing you to handle the error appropriately.
+
+Libraries are available that offer custom components based on [React's error bounrdary support](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary). For example, [`react-error-boundary`](https://react-error-boundary-lib.vercel.app/)
+
 ## React Server Components (RSC)
 
 Next.js v12 has a “classic” rehydration model compared to island-based, but Next 13 is moving to server components.
