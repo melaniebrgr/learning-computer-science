@@ -1,5 +1,7 @@
 # AI Coding
 
+## AI adoption trends
+
 >  84% of developers now use or plan to use AI coding tools, up from 76% last year. The market is projected to hit $25 billion by 2030. Cursor crossed $1 billion in annualized revenue. Claude Code went from zero to $400 million in five months. And yet, trust is declining. Nearly half of developers actively distrust AI-generated outputs, which is up from 31% in 2024. Only 3% say they "highly trust" the code.
 
 > I've never felt this much behind as a programmer. The profession is being dramatically refactored as the bits contributed by the programmer are increasingly sparse and between. I have a sense that I could be 10X more powerful if I just properly string together what has become available over the last ~year and a failure to claim the boost feels decidedly like skill issue. There's a new programmable layer of abstraction to master (in addition to the usual layers below) involving agents, subagents, their prompts, contexts, memory, modes, permissions, tools, plugins, skills, hooks, MCP, LSP, slash commands, workflows, IDE integrations, and a need to build an all-encompassing mental model for strengths and pitfalls of fundamentally stochastic, fallible, unintelligible and changing entities suddenly intermingled with what used to be good old fashioned engineering. Clearly some powerful alien tool was handed around except it comes with no manual and everyone has to figure out how to hold it and operate it, while the resulting magnitude 9 earthquake is rocking the profession. Roll up your sleeves to not fall behind. - [Karpathy](https://x.com/karpathy/status/2004607146781278521?s=20])
@@ -7,10 +9,68 @@
 Teams that "master" AI accelerate productivity gains with the gap widening over time, from 5% in April 2023 to 20% in July 2025 ([Yegor Denis-Blance](https://www.youtube.com/watch?v=JvosMkuNxF8&list=PPSV&t=11s)). So the sooner teams normalise AI coding tool adoption the more ahead of the curve they are. What contributes to AI productivity gains?
 
 - Simple token usage is not correlated, i.e. more tokens spent does not lead to better outcomes.
-- Codebase cleanliness (tests, types, documentation, modularity, static code analysis) is correlated with improved gains. There is a natural tension between AI usage and cleanliness--AI can suggest changes that add a lot of entropy to the system that humans need to counterebalance.
+- Codebase cleanliness (tests, types, documentation, modularity, static code analysis) is correlated with improved gains. There is a natural tension between AI usage and cleanliness--AI can suggest changes that add a lot of entropy to the system that humans need to counterbalance.
 - Simple access to AI tools does not guarantee usage--what does? Leadership endorsement? Setup support? Training?
 
 Productivy gains aren't guaranteed either. For one example enterprise AI adoption cames with tradeoffs: PR numbers increased over time (+14%), code quality dropped (-9%) and became more erratic, and more refactoring occured (2.5x). The effective output was negligeable.
+
+## Concepts
+
+### Models
+
+The thinking engine.
+A text-producing stateless thing.
+The thing that does next token prediction, e.g. "Claude Opus 5.5", "Grok 4.7".
+Different models have different outcomes and costs.
+
+Models work by taking a sequence of tokens as input and predicting the next token.
+In it's knowledge bank are all the possible candidates for the next token and their training weights.
+The candidate tokens are assigned probabilities and fed into the sampler.
+The sampler picks the next token from the candidates with some degree of randomness.
+The level of randomness of the sampler can be tuned by the temperature: the higher the temperature, the more random the outcome.
+This non-determinism is a feature and baked-into the system.
+
+### Harness & Environment
+
+On it's own a model isn't very useful; to make it useful it needs a "harness".
+The harness is designed to connect to model with it's **Environment**.
+The Environment is outside world your agent interacts with
+
+For example, 
+- Claude Code is the harness and the file system is its environment.
+- ChatGPT is the harness and its environment is the web, MCP and documents it can create.
+
+### Agent
+
+The name for the harness and model operating together: "an agent is a model harnessed in an environment".
+To improve the output of an agent you can improve the model, harness or environment.
+For developers, only the environment is within reach.
+
+### Context
+
+Getting better results with Cursor by managing the limited context window, i.e. coding context engineering:
+
+- Break the work into smaller pieces
+- Have a plan like an architecture decision record (AI can also be used to assist in planning)
+- Opt into modes that increase the context window size (for more money)
+
+By default Cursor includes the following context, invisibly by default: the contents of the current file, a list of recently viewed files, results from a semantic codebase search, active linter and compiler errors, and a history of recent edits. When searching files, Cursor reads the first 250 lines of a file.
+
+Context clues can be added manually to the default context with `@` symbols, e.g.
+
+- @Files & Folders: explicitely includibg relevant files and directories is much more precise than having AI guess.
+- @Docs: point Cursor to official documentation or provide a custom URL. (Does Context7 obviate this?)
+- @Web: instruct Cursor to do a results and add the results to the query
+
+### Rules
+
+Don't start from scratch, use examples snippets or files. For example, in a **rules file**, describe command to run everytime a specific task is requested, e.g. run `nx crud ...` and example code with expected changes indicated, whenever an endpoint is created. Rules can be set per project or across all projects. XML syntax can also help organise the prompt and help the LLM understand intent. Using templates with [Hygen](https://github.com/jondot/hygen) can also provide good results, it uses EJS.
+
+### MCP
+
+**MCPs** can also be installed and indicated in rules files to tune the response additionally, e.g. Context7, Puppeteer. MCPs are a way for your IDE to use external tools that do actions outside of the IDE. The LLM will not always pick up that the MCP is available, which is why it is useful to add to a rules file. In the prompt, tag the rules you want used.
+
+One idea is to create a "company" MCP that has generic rules snippets for common tasks, like creating a new endpoint, or adding a new feature. This way, the LLM can use the MCP to generate code that follows the company's coding standards and practices. **Context is king**. Using TypeScript, and eslint, docs all will improve the quality of the generated code.
 
 ## Coding Tools
 
@@ -42,12 +102,6 @@ Productivy gains aren't guaranteed either. For one example enterprise AI adoptio
 - Windsurf
 - Tidewave
 - Antigravity
-
-### Test generation
-
-### Code review
-
-<https://dev.to/zak_mandhro/github-copilot-crushed-every-code-review-startup-40m-pr-analysis-2no6>
 
 ## Code prompting
 
@@ -89,55 +143,7 @@ Review agent output like junior engineer’s, but with extra paranoia:
 - security (auth boundaries, injection, secrets, SSRF)
 - tests (new coverage for the changed behavior, not just snapshots)
 
-I never thought about it, but each PR can be viewed from the lens of each core architecture characteristic as well, e.g. usability, performance, installability, etc.
-
----
-
-## Claude
-
-> Claude Code dominated the CLI coding product experience this year and all the CLI products like Codex, OpenCode, Amp CLI, Vibe CLI and even Cursor have heavily taken inspiration from it. This means learning how things work in Claude Code directly transfers to other tools both in terms of personal usage and production grade engineering.
-
-## Cursor
-
-### Context
-
-Getting better results with Cursor by managing the limited context window, i.e. coding context engineering:
-
-- Break the work into smaller pieces
-- Have a plan like an architecture decision record (AI can also be used to assist in planning)
-- Opt into modes that increase the context window size (for more money)
-
-By default Cursor includes the following context, invisibly by default: the contents of the current file, a list of recently viewed files, results from a semantic codebase search, active linter and compiler errors, and a history of recent edits. When searching files, Cursor reads the first 250 lines of a file.
-
-Context clues can be added manually to the default context with `@` symbols, e.g.
-
-- @Files & Folders: explicitely includibg relevant files and directories is much more precise than having AI guess.
-- @Docs: point Cursor to official documentation or provide a custom URL. (Does Context7 obviate this?)
-- @Web: instruct Cursor to do a results and add the results to the query
-
-### Tab completions, Inline Edit
-
-Surgical in place modification.
-
-### Chat
-
-### Agents
-
-### Rules
-
-Don't start from scratch, use examples snippets or files. For example, in a **rules file**, describe command to run everytime a specific task is requested, e.g. run `nx crud ...` and example code with expected changes indicated, whenever an endpoint is created. Rules can be set per project or across all projects. XML syntax can also help organise the prompt and help the LLM understand intent. Using templates with [Hygen](https://github.com/jondot/hygen) can also provide good results, it uses EJS.
-
-### Codebase indexing
-
-### MCP
-
-**MCPs** can also be installed and indicated in rules files to tune the response additionally, e.g. Context7, Puppeteer. MCPs are a way for your IDE to use external tools that do actions outside of the IDE. The LLM will not always pick up that the MCP is available, which is why it is useful to add to a rules file. In the prompt, tag the rules you want used.
-
-One idea is to create a "company" MCP that has generic rules snippets for common tasks, like creating a new endpoint, or adding a new feature. This way, the LLM can use the MCP to generate code that follows the company's coding standards and practices. **Context is king**. Using TypeScript, and eslint, docs all will improve the quality of the generated code.
-
-### Models
-
-Different models have different outcomes and costs.
+Each PR can be viewed from the lens of each core architecture characteristic as well, e.g. usability, performance, installability, etc.
 
 ## References
 
