@@ -6,19 +6,19 @@
 
 > I've never felt this much behind as a programmer. The profession is being dramatically refactored as the bits contributed by the programmer are increasingly sparse and between. I have a sense that I could be 10X more powerful if I just properly string together what has become available over the last ~year and a failure to claim the boost feels decidedly like skill issue. There's a new programmable layer of abstraction to master (in addition to the usual layers below) involving agents, subagents, their prompts, contexts, memory, modes, permissions, tools, plugins, skills, hooks, MCP, LSP, slash commands, workflows, IDE integrations, and a need to build an all-encompassing mental model for strengths and pitfalls of fundamentally stochastic, fallible, unintelligible and changing entities suddenly intermingled with what used to be good old fashioned engineering. Clearly some powerful alien tool was handed around except it comes with no manual and everyone has to figure out how to hold it and operate it, while the resulting magnitude 9 earthquake is rocking the profession. Roll up your sleeves to not fall behind. - [Karpathy](https://x.com/karpathy/status/2004607146781278521?s=20])
 
-Teams that "master" AI accelerate productivity gains with the gap widening over time, from 5% in April 2023 to 20% in July 2025 ([Yegor Denis-Blance](https://www.youtube.com/watch?v=JvosMkuNxF8&list=PPSV&t=11s)). So the sooner teams normalise AI coding tool adoption the more ahead of the curve they are. What contributes to AI productivity gains?
+Teams that "master" AI accelerate productivity gains with the gap widening over time, from 5% in April 2023 to 20% in July 2025 ([Yegor Denis-Blance](https://www.youtube.com/watch?v=JvosMkuNxF8&list=PPSV&t=11s)). However, productivy gains aren't guaranteed. For one example enterprise AI adoption cames with tradeoffs: PR numbers increased over time (+14%), code quality dropped (-9%) and became more erratic, and more refactoring occured (2.5x). The effective output was ruled as negligeable. So the sooner teams normalise _good_ AI coding tool adoption the more ahead of the curve they are. What contributes to AI productivity gains?
 
 - Simple token usage is not correlated, i.e. more tokens spent does not lead to better outcomes.
-- Codebase cleanliness (tests, types, documentation, modularity, static code analysis) is correlated with improved gains. There is a natural tension between AI usage and cleanliness--AI can suggest changes that add a lot of entropy to the system that humans need to counterbalance.
 - Simple access to AI tools does not guarantee usage--what does? Leadership endorsement? Setup support? Training?
-
-Productivy gains aren't guaranteed either. For one example enterprise AI adoption cames with tradeoffs: PR numbers increased over time (+14%), code quality dropped (-9%) and became more erratic, and more refactoring occured (2.5x). The effective output was negligeable.
+- Codebase cleanliness (tests, types, documentation, modularity, static code analysis) is correlated with improved gains. There is a natural tension between AI usage and cleanliness--AI can suggest changes that add a lot of entropy to the system that humans need to counterbalance.
 
 ## Concepts
 
 ### Models
 
 The thinking engine.
+Stateless. Sate is held in the context and anything the agent produces during a session.
+Text-production.
 A text-producing stateless thing.
 The thing that does next token prediction, e.g. "Claude Opus 5.5", "Grok 4.7".
 Different models have different outcomes and costs.
@@ -29,38 +29,74 @@ The candidate tokens are assigned probabilities and fed into the sampler.
 The sampler picks the next token from the candidates with some degree of randomness.
 The level of randomness of the sampler can be tuned by the temperature: the higher the temperature, the more random the outcome.
 This non-determinism is a feature and baked-into the system.
+To see which model is currently best for what: https://arena.ai/leaderboard
 
 ### Harness & Environment
 
-On it's own a model isn't very useful; to make it useful it needs a "harness".
+On it's own a model isn't very useful.
+To make it useful it needs a "harness".
 The harness is designed to connect to model with it's **Environment**.
-The Environment is outside world your agent interacts with
-
+The Environment is the outside world your agent interacts with.
 For example, 
 - Claude Code is the harness and the file system is its environment.
 - ChatGPT is the harness and its environment is the web, MCP and documents it can create.
 
+A harness gives custom instructions right from the start of a MRP:
+
+- It tells the model what tools are available
+- It gives high-level instructions for what the model is supposed to do
+- It specifies what role the model is supposed to inhabit
+
+This is often called the **System prompt** and is part of the context.
+That is, context never starts at 0.
+
 ### Agent
 
-The name for the harness and model operating together: "an agent is a model harnessed in an environment".
-To improve the output of an agent you can improve the model, harness or environment.
-For developers, only the environment is within reach.
+The name for the harness and model operating together.
+"An agent is a model harnessed in an environment."
+To improve the output of an agent you can improve the model, harness or the environment.
+For developers, only the environment is reachable.
 
 ### Context
 
-Getting better results with Cursor by managing the limited context window, i.e. coding context engineering:
+A round trip between the harness and model provider is a **Model Provider Request** (MPR). The request contains metadata, the system prompt and finally the request. For a single prompt there can be multiple MPRs. every time a request is sent to the agent, the entire conversation history is passed along with it. This file gets longer and longer as your conversation grows. To cancel an inflight MPR, hit ESC.
 
-- Break the work into smaller pieces
-- Have a plan like an architecture decision record (AI can also be used to assist in planning)
-- Opt into modes that increase the context window size (for more money)
+The MPR includes:
 
-By default Cursor includes the following context, invisibly by default: the contents of the current file, a list of recently viewed files, results from a semantic codebase search, active linter and compiler errors, and a history of recent edits. When searching files, Cursor reads the first 250 lines of a file.
+- previous messages,
+- the agent's previous responses, and
+- all additional context accumulated so far, e.g. other file contents appended to the MRP.
 
-Context clues can be added manually to the default context with `@` symbols, e.g.
+The harness can also decide what tool can be used and sends tool availability information to the model. The model then decides on the tool usage and responds with data in a format that can be passed to the tool. This is a tool call: the model calls on the harness to execute the tool with the provided data. A turn is a single user message and everything the agent does in response, until it yields back to the user.
 
-- @Files & Folders: explicitely includibg relevant files and directories is much more precise than having AI guess.
-- @Docs: point Cursor to official documentation or provide a custom URL. (Does Context7 obviate this?)
-- @Web: instruct Cursor to do a results and add the results to the query
+The name for all the contents of a MPR is the **Context**.
+This contest gets turned into tokens for next token prediction.
+The context window is a somewhat arbitrary number. It's picked by the developers based on how much context they think their model and infrastructure can handle.
+For users, the bigger the context, the faster your usage or spend limits are met.
+For models, the more text that is sent, the more easily thet can get confused and distracted in the same way that humans can.
+
+### Attention
+
+When predicting each token, the model factors in every other token in the context depending on their pairings or "attention relationships".
+The pairings are where the model's apparent understanding lives.
+The attention relationships are computed fresh with each MPR.
+For example, some pairs like "her" and "Sarah" are more meaningful pairs.
+Each pair of tokens has a relationship, so 𝑅 is the number of distinct pairs you can pick from 𝑛 tokens.
+The relationships 𝑅 between 𝑛 tokens follow this equation: 𝑅 = (𝑛(𝑛 - 1))/2
+That is, a context of N tokens has on the order of N² relationships.
+
+### Session
+
+A **Session** or conversation is the building up of context over multiple turns.
+
+Getting better can be achieved by managing the limited context window
+
+- Clearing the session (/clear in Claude)
+- Breaking the work into smaller pieces
+- Compacting the session
+- Opting into modes that increase the context window size (for more money)
+
+Different Harnesses include different context's by default. For example, Cursor includes the following context, invisibly: the contents of the current file, a list of recently viewed files, results from a semantic codebase search, active linter and compiler errors, and a history of recent edits. When searching files, Cursor reads the first 250 lines of a file.
 
 ### Rules
 
@@ -75,6 +111,22 @@ One idea is to create a "company" MCP that has generic rules snippets for common
 ## Coding Tools
 
 > The market has split into scaffolders, autonomous agents, repo-native visual tools, and agentic IDEs.
+
+### Claude
+
+Some useful skills:
+- Check limits: Run `/usage` to see your remaining allowance
+- Inspect context: Run `/context` to visualize what's filling your context window
+- Reset: Run `/clear` to start with a fresh context
+- Interrupt: Press `ESC` to stop the agent mid-run, then redirect it
+
+### Cursor / Grok Build
+
+Context clues can be added manually to context in various harnesses with `@` symbols, e.g.
+
+- @Files & Folders: explicitely includibg relevant files and directories is much more precise than having AI guess.
+- @Docs: point Cursor to official documentation or provide a custom URL.
+- @Web: instruct Cursor to do a results and add the results to the query
 
 ### Component/UI scaffolding
 
