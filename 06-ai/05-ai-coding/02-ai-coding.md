@@ -1,5 +1,11 @@
 # AI Coding
 
+This all started with generative pretrained transformer (GPT) a type of large language model (LLM) behind AI chatbots and text generators.
+
+- G: Generative as in is creates new content (like text, code, images, or audio) by predicting what comes next rather than just pulling up a stored answer.
+- P: Pre-trained as in it learns patterns from huge amounts of data first, before being fine-tuned or used for specific tasks.
+- T: Transformer as in it uses a neural network architecture that pays attention to context across an entire sequence, so it tracks how words relate to each other.
+
 ## AI adoption trends
 
 >  84% of developers now use or plan to use AI coding tools, up from 76% last year. The market is projected to hit $25 billion by 2030. Cursor crossed $1 billion in annualized revenue. Claude Code went from zero to $400 million in five months. And yet, trust is declining. Nearly half of developers actively distrust AI-generated outputs, which is up from 31% in 2024. Only 3% say they "highly trust" the code.
@@ -31,6 +37,14 @@ The level of randomness of the sampler can be tuned by the temperature: the high
 This non-determinism is a feature and baked-into the system.
 To see which model is currently best for what: https://arena.ai/leaderboard
 
+What models output:
+
+- response text
+- tool calls
+- reasoning text: Reasoning is chain-of-thought or "a series of intermediate reasoning steps". It improves the ability of LLMs to improve complex reasoning. Basically if you get the model to show it's owkr it does better.
+
+The model effort (amount of reasoning) can be tuned from low to high. Low is fastest and lowest cost, highest/max is slowest and highest cost and often only marginally better in order to game benchmarks. They also fill the token budget faster. Medium is fast for regular work.
+
 ### Harness & Environment
 
 On it's own a model isn't very useful.
@@ -57,11 +71,11 @@ The name for the harness and model operating together.
 To improve the output of an agent you can improve the model, harness or the environment.
 For developers, only the environment is reachable.
 
-### Context
+### Model-provider requests, turns, session
 
 A round trip between the harness and model provider is a **Model Provider Request** (MPR). The request contains metadata, the system prompt and finally the request. For a single prompt there can be multiple MPRs. every time a request is sent to the agent, the entire conversation history is passed along with it. This file gets longer and longer as your conversation grows. To cancel an inflight MPR, hit ESC.
 
-The MPR includes:
+A turn is one or more MPR until control is returned back to the user. The MPR includes:
 
 - previous messages,
 - the agent's previous responses, and
@@ -69,25 +83,15 @@ The MPR includes:
 
 The harness can also decide what tool can be used and sends tool availability information to the model. The model then decides on the tool usage and responds with data in a format that can be passed to the tool. This is a tool call: the model calls on the harness to execute the tool with the provided data. A turn is a single user message and everything the agent does in response, until it yields back to the user.
 
+A **Session** or conversation is the building up of context over multiple turns.
+
+### Context
+
 The name for all the contents of a MPR is the **Context**.
 This contest gets turned into tokens for next token prediction.
 The context window is a somewhat arbitrary number. It's picked by the developers based on how much context they think their model and infrastructure can handle.
 For users, the bigger the context, the faster your usage or spend limits are met.
 For models, the more text that is sent, the more easily thet can get confused and distracted in the same way that humans can.
-
-### Attention
-
-When predicting each token, the model factors in every other token in the context depending on their pairings or "attention relationships".
-The pairings are where the model's apparent understanding lives.
-The attention relationships are computed fresh with each MPR.
-For example, some pairs like "her" and "Sarah" are more meaningful pairs.
-Each pair of tokens has a relationship, so 𝑅 is the number of distinct pairs you can pick from 𝑛 tokens.
-The relationships 𝑅 between 𝑛 tokens follow this equation: 𝑅 = (𝑛(𝑛 - 1))/2
-That is, a context of N tokens has on the order of N² relationships.
-
-### Session
-
-A **Session** or conversation is the building up of context over multiple turns.
 
 Getting better can be achieved by managing the limited context window
 
@@ -96,7 +100,59 @@ Getting better can be achieved by managing the limited context window
 - Compacting the session
 - Opting into modes that increase the context window size (for more money)
 
-Different Harnesses include different context's by default. For example, Cursor includes the following context, invisibly: the contents of the current file, a list of recently viewed files, results from a semantic codebase search, active linter and compiler errors, and a history of recent edits. When searching files, Cursor reads the first 250 lines of a file.
+Keeping context small and keeping context relevant is not only good for the agent, but it's also good for your wallet.
+
+Different Harnesses include different context's by default. For example, Cursor includes the contents of the current file, a list of recently viewed files, results from a semantic codebase search, active linter and compiler errors, and a history of recent edits. When searching files, Cursor reads the first 250 lines of a file.
+
+The model is stateless. All the state it receives comes from the context, which is assembled by the harness.
+That context only lives as long as the session.
+Store state long term is called the agent's memory.
+Some store memory in files in the environment. Others conclude that the best memory is the code itself.
+
+Billing is determined by the number of input tokens (e.g. $10 / Mtok), output tokens (e.g. $50 / Mtok) and cached tokens (e.g. $20 / M tok).
+Most providers keep a prefix cache.
+When a request begins with the same set of tokens as a recent request, the provider caches them to reuse the work on the subsequent request.
+It then bills them as cached input tokens.
+It's the harness's job to make sure that information is organized in the context window so that you get the best out of your cache.
+
+### Attention
+
+When predicting each token, the model factors in every other token in the context depending on their pairings or "attention relationships".
+The pairings are where the model's apparent understanding lives.
+For example, some pairs like "her" and "Sarah" are more meaningful pairs.
+Not only are attention relationships are computed fresh with each MPR, but models have multiple attention heads, say 50 - 100, and each head computes its own version of every relationship as well.
+
+Each pair of tokens has a relationship, so 𝑅 is the number of distinct pairs you can pick from 𝑛 tokens.
+The relationships 𝑅 between 𝑛 tokens follow this equation: 𝑅 = (𝑛(𝑛 - 1))/2
+That is, a context of N tokens has on the order of N² relationships.
+As context grows, relationships that matter get too thin a share.
+That is, you get attention degradation: the more text you send to a model, the worse it performs.
+
+Therefore we can consider agents a having two zones.
+
+Smart Zone: Early in the context window, the agent performs complex tasks well
+
+- Planning
+- Building complex software
+- Strategic decisions
+
+Dumb Zone: As context fills up, the agent struggles as attention degradation kicks in
+
+- Simple file writes
+- Closing issues
+- Writing basic specs
+
+Also very request sent into the dumb zone involves sending more massive amounts of tokens at once, costing you more.
+The consensus for state-of-the-art models is that the dumb zone starts around 150K tokens.
+
+Use the 150k token mark as a signal.
+When your session reaches that point, start thinking about how to bail out. 
+How can you hand off the work? How can you change your approach to get back into the smart zone?
+
+What are the dumb things? Hallucinations have two flavours:
+
+1. Factual hallucinations: The information needed is after the models parametric knowledge cuttoff date, or is within the cutoff date but compression has reduced the factual precision. Solve by adding context.
+2. Faithulness hallucinations: Usually because you're "in the dumb zone", the response drifts, is strange and context is ignore. Solve by getting out of the dumb zone.
 
 ### Rules
 
@@ -114,11 +170,15 @@ One idea is to create a "company" MCP that has generic rules snippets for common
 
 ### Claude
 
-Some useful skills:
+Some useful terminal typings:
+
 - Check limits: Run `/usage` to see your remaining allowance
 - Inspect context: Run `/context` to visualize what's filling your context window
 - Reset: Run `/clear` to start with a fresh context
 - Interrupt: Press `ESC` to stop the agent mid-run, then redirect it
+- Prompt stash: CTRL + s
+- Attach file: @
+- Images can be copy and pasted in
 
 ### Cursor / Grok Build
 
